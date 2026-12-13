@@ -19,6 +19,10 @@ $50,850 target (+6.5% versus the $47,736 anchor).
 import os
 import re
 import sys
+from datetime import date
+
+# The call is for next Friday; pin the date so a stale edit cannot drift.
+TARGET_FRIDAY = date(2026, 12, 18)
 
 # Verified market facts (see module docstring for sources).
 SPOT_USD = 47_736
@@ -73,6 +77,16 @@ def validate(line: str) -> None:
         raise ValueError(f"line must open with the target, got {figures[0]}")
     if "max pain" not in line or EXPIRY_LABEL not in line:
         raise ValueError("line must name the dated max-pain reason")
+    # The brief punishes ranges and two-way hedges; refuse them outright.
+    lowered = line.lower()
+    for hedge in ("maybe", "could", "either", " range", "between $"):
+        if hedge in lowered:
+            raise ValueError(f"line hedges with {hedge!r}; one number, one reason")
+    # The expiry label must really be the Friday the call is dated for.
+    if TARGET_FRIDAY.weekday() != 4:
+        raise ValueError(f"{TARGET_FRIDAY} is not a Friday")
+    if TARGET_FRIDAY.strftime("%b %-d") != EXPIRY_LABEL:
+        raise ValueError("expiry label does not match the target Friday")
 
 
 def main() -> int:
